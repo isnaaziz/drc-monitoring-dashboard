@@ -151,7 +151,7 @@ export default function App() {
           </label>
 
           <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
-            {theme === "dark" ? "🌙 Dark" : "☀️ Light"}
+            {theme === "dark" ? "🌙" : "☀️"}
           </button>
         </div>
       </header>
