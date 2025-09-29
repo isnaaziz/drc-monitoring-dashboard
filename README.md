@@ -86,9 +86,9 @@ Edit `.env` file with your PostgreSQL connection details:
 
 ```bash
 # Backend Configuration
-PRIMARY_DSN=postgres://user:password@192.168.4.4:5432/postgres?sslmode=disable
-DRC_DSN=postgres://user:password@192.168.4.73:5432/postgres?sslmode=disable
-ADMIN_TOKEN=your-very-long-random-token-here
+PRIMARY_DSN=postgres://username:password@primary-host:5432/database?sslmode=disable
+DRC_DSN=postgres://username:password@drc-host:5432/database?sslmode=disable
+ADMIN_TOKEN=your-very-long-random-secure-token-here
 RESYNC_CMD=sudo /usr/local/bin/drc-resync.sh
 PORT=8080
 
@@ -138,8 +138,8 @@ npm run build
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `PRIMARY_DSN` | PostgreSQL primary connection string | `postgres://user:pass@192.168.4.4:5432/postgres` |
-| `DRC_DSN` | PostgreSQL DRC connection string | `postgres://user:pass@192.168.4.73:5432/postgres` |
+| `PRIMARY_DSN` | PostgreSQL primary connection string | `postgres://username:password@primary-host:5432/database` |
+| `DRC_DSN` | PostgreSQL DRC connection string | `postgres://username:password@drc-host:5432/database` |
 | `ADMIN_TOKEN` | Bearer token for resync endpoint | `your-secure-random-token` |
 | `RESYNC_CMD` | Command to execute for resync | `sudo /usr/local/bin/drc-resync.sh` |
 | `PORT` | Backend server port | `8080` |
@@ -188,7 +188,7 @@ Get comprehensive replication status
   "primary_replication": [
     {
       "application_name": "drc_replica",
-      "client_addr": "192.168.4.73",
+      "client_addr": "10.0.0.100",
       "state": "streaming",
       "sync_state": "async",
       "write_lsn": "0/1000000",
@@ -311,7 +311,7 @@ journalctl -u drc-monitor -f
 docker-compose logs -f
 
 # Test PostgreSQL connection
-psql "postgres://user:pass@host:5432/postgres?sslmode=disable"
+psql "postgres://username:password@hostname:5432/database?sslmode=disable"
 ```
 
 ## Development
