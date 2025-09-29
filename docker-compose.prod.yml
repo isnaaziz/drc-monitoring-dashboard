@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  drc-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: drc-monitoring-backend-prod
+    ports:
+      - "8080:8080"
+    environment:
+      - PRIMARY_DSN=${PRIMARY_DSN}
+      - DRC_DSN=${DRC_DSN}
+      - ADMIN_TOKEN=${ADMIN_TOKEN}
+      - RESYNC_CMD=${RESYNC_CMD:-sudo /usr/local/bin/drc-resync.sh}
+      - PORT=${PORT:-8080}
+      - GIN_MODE=release
+    volumes:
+      - ./backend/resync.sh:/usr/local/bin/drc-resync.sh:ro
+      - drc-logs:/var/log/drc-monitoring
+    restart: always
+    networks:
+      - drc-monitoring
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  drc-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - REACT_APP_API_BASE=${REACT_APP_API_BASE}
+    container_name: drc-monitoring-frontend-prod
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      drc-backend:
+        condition: service_healthy
+    restart: always
+    networks:
+      - drc-monitoring
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.3'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+  # Production reverse proxy with SSL
+  nginx-proxy:
+    image: nginx:alpine
+    container_name: drc-monitoring-nginx-prod
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx-logs:/var/log/nginx
+    depends_on:
+      - drc-frontend
+      - drc-backend
+    restart: always
+    networks:
+      - drc-monitoring
+    profiles:
+      - production
+
+networks:
+  drc-monitoring:
+    driver: bridge
+    name: drc-monitoring-network-prod
+
+volumes:
+  drc-logs:
+    driver: local
+  nginx-logs:
+    driver: local

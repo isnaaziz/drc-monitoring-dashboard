@@ -1,0 +1,19 @@
+[Unit]
+Description=One-shot DRC resync
+After=network.target
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/bin/drc-resync.sh
+Environment=PRIMARY_HOST=192.168.4.4
+Environment=PRIMARY_PORT=5432
+Environment=REPL_USER=replicator
+Environment=PGDATA=/var/lib/postgresql/17/data
+Environment=PG_SERVICE=postgresql
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,89 @@
+version: '3.8'
+
+services:
+  drc-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: drc-monitoring-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - PRIMARY_DSN=${PRIMARY_DSN}
+      - DRC_DSN=${DRC_DSN}
+      - ADMIN_TOKEN=${ADMIN_TOKEN}
+      - RESYNC_CMD=${RESYNC_CMD:-sudo /usr/local/bin/drc-resync.sh}
+      - PORT=${PORT:-8080}
+    volumes:
+      - ./backend/resync.sh:/usr/local/bin/drc-resync.sh:ro
+      - /var/log/drc-monitoring:/var/log/drc-monitoring
+    restart: unless-stopped
+    networks:
+      - drc-monitoring
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.drc-backend.rule=Host(`drc-api.localhost`)"
+      - "traefik.http.routers.drc-backend.entrypoints=web"
+
+  drc-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - REACT_APP_API_BASE=${REACT_APP_API_BASE:-http://localhost:8080}
+    container_name: drc-monitoring-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    environment:
+      - REACT_APP_API_BASE=${REACT_APP_API_BASE:-http://localhost:8080}
+    depends_on:
+      drc-backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - drc-monitoring
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.drc-frontend.rule=Host(`drc.localhost`)"
+      - "traefik.http.routers.drc-frontend.entrypoints=web"
+
+  # Optional: Reverse proxy for production
+  traefik:
+    image: traefik:v3.0
+    container_name: drc-monitoring-proxy
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+    ports:
+      - "80:80"
+      - "8090:8080"  # Traefik dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - drc-monitoring
+    profiles:
+      - proxy
+    restart: unless-stopped
+
+networks:
+  drc-monitoring:
+    driver: bridge
+    name: drc-monitoring-network
+
+volumes:
+  drc-logs:
+    driver: local
